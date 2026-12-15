@@ -313,3 +313,91 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
 }
+
+/* ---- Personnes ajoutées à la main (✎), faire-part pas encore reçu ---- */
+.plan__hand {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--or-300);
+  flex: none;
+}
+.plan__legend .plan__hand {
+  width: 7px;
+  text-align: center;
+}
+/* chaise : fond ivoire et contour pointillé au lieu de l'or plein, ✎ en haut à gauche */
+.plan__seat.is-filled.is-hand {
+  background: linear-gradient(135deg, #fffaf0, #f1e4c6);
+  border: 1.5px dashed var(--or-700);
+}
+.plan__seat-hand {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--or-300);
+  background: #0e2017;
+  border: 1px solid var(--or-700);
+  pointer-events: none;
+}
+.plan__seat:focus-visible {
+  outline: 2px solid var(--or-500);
+  outline-offset: 2px;
+}
+
+/* ---- Fenêtre d'une chaise ---- */
+.seat-dlg {
+  display: flex;
+  flex-direction: column;
+}
+.seat-dlg__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.seat-dlg__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.seat-dlg__who .plan__hand {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.seat-dlg__label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+.seat-dlg__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+.seat-dlg__same {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-accent);
+  background: rgba(229, 185, 107, 0.08);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+.seat-dlg__same p {
+  margin: 0;
+}

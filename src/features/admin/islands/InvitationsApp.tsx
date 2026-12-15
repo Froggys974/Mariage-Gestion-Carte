@@ -490,6 +490,11 @@ export default function InvitationsApp({
               </div>
               <div>
                 <span class={`a-badge a-badge--${inv.status}`}>{statusLabels[inv.status]}</span>
+                {inv.byHand && (
+                  <span class="a-badge a-badge--hand" title={t.byHandTitle}>
+                    {t.byHand}
+                  </span>
+                )}
               </div>
               <div class="a-row__seats">
                 {inv.seats ? (

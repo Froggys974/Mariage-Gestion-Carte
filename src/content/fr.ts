@@ -433,6 +433,9 @@ export const admin = {
     // NOUVEAU
     sentOn: (d: string) => `envoyé le ${d}`,
     notSent: 'non envoyé',
+    // NOUVEAU : personne ajoutée à la main depuis le plan de table, faire-part pas encore envoyé
+    byHand: '✎ ajouté à la main',
+    byHandTitle: 'Ajouté à la main depuis le plan de table : faire-part pas encore envoyé',
     created: (n: string) => `Invitation créée pour ${n}.`,
     createdAndQueued: (n: string, ch: string) => `Faire‑part en cours d'envoi à ${n} (${ch}).`,
     phoneInvalid: 'Numéro de téléphone invalide (ex. 0692 11 22 33 ou +262 692 11 22 33).',
@@ -603,7 +606,7 @@ export const admin = {
     none: 'Aucun plan enregistré',
     toPlace: 'À placer',
     placed: (n: number, t: number) => `${n} / ${t} placés`,
-    help: 'Glissez une personne sur une chaise. Pour la retirer, ramenez-la ici.',
+    help: 'Glissez une personne sur une chaise, ou touchez une chaise pour choisir quelqu’un ou l’ajouter à la main. Pour retirer une personne, ramenez-la ici.',
     allPlaced: 'Tout le monde est placé.',
     allergyLegend: 'Allergie ou remarque',
     tableName: 'Nom de la table',
@@ -639,6 +642,42 @@ export const admin = {
     printEmpty: 'chaise libre',
     printNow: 'Imprimer',
     leaveWarning: 'Des modifications du plan ne sont pas enregistrées.',
+    // NOUVEAU : fenêtre d'une chaise (toucher une chaise) et personnes ajoutées à la main
+    seatTitle: (table: string, n: number) => `${table} · chaise ${n}`,
+    choose: 'Choisir une personne',
+    chooseNone: 'Toutes les personnes confirmées sont déjà placées.',
+    choosePlaceholder: '— personne confirmée, pas encore placée —',
+    chooseSeat: 'Asseoir ici',
+    addByHand: '+ Ajouter quelqu’un à la main',
+    addByHandHelp:
+      'Pour une personne qui ne peut pas répondre elle-même : elle compte tout de suite dans les couverts et apparaît dans la liste des invitations, d’où vous pourrez lui envoyer le faire-part plus tard.',
+    first: 'Prénom',
+    last: 'Nom (facultatif)',
+    note: 'Allergies / remarques (facultatif)',
+    contact: 'Email ou téléphone (facultatif, pour envoyer le faire-part plus tard)',
+    email: 'Email',
+    phone: 'Téléphone',
+    addAndSeat: 'Ajouter et placer',
+    adding: 'Ajout…',
+    missingFirst: 'Le prénom est nécessaire.',
+    samePending: (name: string, family: string, status: string) =>
+      `${name} a déjà une invitation (${family}, ${status.toLowerCase()}) mais n’a pas répondu.`,
+    samePendingUse: 'La confirmer et la placer',
+    sameConfirmed: (name: string, family: string) =>
+      `${name} a déjà confirmé (${family}) : choisissez cette personne dans la liste ci-dessus.`,
+    sameCreate: 'C’est quelqu’un d’autre : créer quand même',
+    duplicateContact: 'Une invitation existe déjà avec cet email ou ce téléphone.',
+    occupant: 'Sur cette chaise',
+    unseat: 'Retirer de la chaise',
+    change: 'Changer de personne',
+    deletePerson: 'Supprimer cette personne',
+    confirmDeletePerson: (name: string) =>
+      `Supprimer ${name} ? Cette personne sera retirée du plan, des couverts et de la liste des invitations.`,
+    deleteYes: 'Oui, supprimer',
+    close: 'Fermer',
+    cancel: 'Annuler',
+    byHandLegend: 'Ajouté à la main · n’a pas reçu le faire-part',
+    byHandTitle: 'Ajouté à la main, faire-part pas encore reçu',
   },
 
   programme: {

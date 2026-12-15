@@ -32,7 +32,8 @@ export const POST: APIRoute = async ({ params, request }) => {
   if (channel === 'whatsapp' && !whatsappApiEnabled()) return problem(409, 'whatsapp_off');
   return adminRoute('send', async () => {
     if (channel === 'email' || channel === 'whatsapp') {
-      await queueSend(db, inv.id, channel, inv.status === 'not_sent' ? 'invitation' : 'relance');
+      // jamais envoyée (même déjà confirmée à la main) : c'est le faire-part, pas une relance
+      await queueSend(db, inv.id, channel, inv.firstSentAt ? 'relance' : 'invitation');
     } else {
       await logManualSend(db, inv.id, channel === 'sms' ? 'sms' : 'lien');
     }
