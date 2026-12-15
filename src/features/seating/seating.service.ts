@@ -17,6 +17,8 @@ export interface PlanPerson {
   first: string;
   last: string;
   note: string;
+  /** ajoutée à la main, faire-part pas encore envoyé (✎) : on peut la supprimer depuis le plan */
+  byHand: boolean;
 }
 export interface PlanFamily {
   key: string;
@@ -87,7 +89,13 @@ export async function planPeople(db: DbOrTx): Promise<PlanFamily[]> {
       name: inv.kind === 'couple' ? t.plan.couple : inv.displayName,
       people: [],
     };
-    f.people.push({ id: g.id, first: g.firstName, last: g.lastName, note: g.notes ?? '' });
+    f.people.push({
+      id: g.id,
+      first: g.firstName,
+      last: g.lastName,
+      note: g.notes ?? '',
+      byHand: inv.addedByHand && !inv.firstSentAt,
+    });
     fams.set(inv.id, f);
   }
   return [...fams.values()];

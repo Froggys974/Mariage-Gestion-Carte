@@ -49,6 +49,8 @@ export interface AdminInvitation {
   maxSeats: number;
   agreement: Invitation['hostAgreement'];
   status: Invitation['status'];
+  /** ajoutée à la main depuis le plan de table et faire-part pas encore envoyé (✎) */
+  byHand: boolean;
   updatedAt: string;
   sentLabel: string;
   seats: number;
@@ -98,6 +100,7 @@ export function toAdminInvitation(
     maxSeats: inv.maxSeats,
     agreement: inv.hostAgreement,
     status: inv.status,
+    byHand: inv.addedByHand && !inv.firstSentAt,
     updatedAt: inv.updatedAt.toISOString(),
     sentLabel: inv.firstSentAt ? t.list.sentOn(formatShortDate(inv.firstSentAt)) : t.list.notSent,
     seats: confirmed ? guests.length : 0,
@@ -166,7 +169,7 @@ export async function computeKpis(db: DbOrTx): Promise<Kpis> {
 export class DuplicateContactError extends Error {}
 
 /** Existe-t-il déjà une invitation avec ce contact ? (évite les doublons à la création et à l'import) */
-async function findByContact(db: DbOrTx, email?: string, phone?: string): Promise<Invitation | null> {
+export async function findByContact(db: DbOrTx, email?: string, phone?: string): Promise<Invitation | null> {
   if (email) {
     const [row] = await db
       .select()
@@ -283,7 +286,8 @@ export async function updateInvitation(db: Db, id: string, patch: InvitationPatc
       throw new VersionConflictError();
     const email = patch.email === undefined ? inv.email : patch.email;
     const phone = patch.phone === undefined ? inv.phoneE164 : patch.phone;
-    if (!email && !phone) throw new Error('contact');
+    // une personne ajoutée à la main peut rester sans contact (faire-part envoyé plus tard, ou jamais)
+    if (!email && !phone && !inv.addedByHand) throw new Error('contact');
     if (patch.maxSeats !== undefined && patch.maxSeats < inv.maxSeats && inv.status === 'submitted') {
       const [taken] = await tx
         .select({ n: sql<number>`count(*)::int` })

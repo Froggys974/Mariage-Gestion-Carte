@@ -19,8 +19,20 @@ body.is-fixed ::-webkit-scrollbar {
   inset: 0;
   overflow: hidden;
   font-family: var(--font-body);
+  /* teinte des fondus d'en-tête et de bas d'écran (r, g, b) : suit le fond */
+  --g-fade: 11, 26, 19;
   background: radial-gradient(120% 90% at 50% 0%, #17362a 0%, #0b1a13 60%, #070f0b 100%);
   touch-action: pan-y;
+}
+/*
+ * Téléphone en hauteur : le même dégradé laissait une tache claire en haut et un bas presque noir
+ * (vrai noir sur les écrans OLED). On centre la lumière plus bas, plus large, et les bords restent verts.
+ */
+@media (orientation: portrait) and (max-width: 700px) {
+  .g-root {
+    --g-fade: 17, 39, 29;
+    background: radial-gradient(150% 80% at 50% 38%, #1d4232 0%, #132c21 58%, #0e2219 100%);
+  }
 }
 .g-tint {
   position: absolute;
@@ -177,7 +189,7 @@ body.is-fixed ::-webkit-scrollbar {
   justify-content: space-between;
   padding: 14px max(18px, env(safe-area-inset-right, 0px)) 14px max(18px, env(safe-area-inset-left, 0px));
   padding-top: max(14px, env(safe-area-inset-top, 0px));
-  background: linear-gradient(#0b1a13 20%, rgba(11, 26, 19, 0));
+  background: linear-gradient(rgb(var(--g-fade)) 20%, rgba(var(--g-fade), 0));
   pointer-events: none;
 }
 .g-mono {
@@ -279,7 +291,7 @@ body.is-fixed ::-webkit-scrollbar {
   /* le fondu commence au-dessus du repère : un contenu qui défile passe dessous sans chevaucher le texte */
   padding: 26px 20px max(18px, env(safe-area-inset-bottom, 0px));
   pointer-events: none;
-  background: linear-gradient(rgba(11, 26, 19, 0), rgba(11, 26, 19, 0.92) 42%, #0b1a13 70%);
+  background: linear-gradient(rgba(var(--g-fade), 0), rgba(var(--g-fade), 0.92) 42%, rgb(var(--g-fade)) 70%);
 }
 .g-progress {
   font-size: 10px;

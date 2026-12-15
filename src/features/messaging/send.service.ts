@@ -61,14 +61,15 @@ export async function queueBulk(
       id: invitation.id,
       email: invitation.email,
       phone: invitation.phoneE164,
-      status: invitation.status,
+      firstSentAt: invitation.firstSentAt,
     })
     .from(invitation)
     .where(and(inArray(invitation.id, ids), eq(invitation.kind, 'guest')));
   let queued = 0;
   for (const r of rows) {
     if (channel === 'email' ? !r.email : !r.phone) continue;
-    await queueSend(db, r.id, channel, r.status === 'not_sent' ? 'invitation' : 'relance');
+    // jamais envoyée (même déjà confirmée à la main) : c'est le faire-part, pas une relance
+    await queueSend(db, r.id, channel, r.firstSentAt ? 'relance' : 'invitation');
     queued++;
   }
   return { queued, skipped: ids.length - queued };

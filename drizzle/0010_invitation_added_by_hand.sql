@@ -1,0 +1,1 @@
+ALTER TABLE "invitation" ADD COLUMN "added_by_hand" boolean DEFAULT false NOT NULL;
