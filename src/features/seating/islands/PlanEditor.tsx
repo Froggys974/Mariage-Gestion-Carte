@@ -18,6 +18,7 @@ import {
 import {
   dropPerson,
   edgeScrollSpeed,
+  parseSeatKey,
   placedOf,
   removeTable,
   seatInitials,
@@ -25,14 +26,25 @@ import {
   shortName,
   trimTable,
 } from '../plan-ops';
-import type { PlanData, PlanFamily, PlanSummary, PlanTable } from '../seating.service';
+import type { PlanData, PlanFamily, PlanPerson, PlanSummary, PlanTable } from '../seating.service';
+import SeatDialog from './SeatDialog';
 
 const t = admin.plan;
 const ZOOM = { MIN: 0.5, MAX: 1.6, STEP: 0.15 } as const;
 const MOVE_THRESHOLD_PX = 3;
+/** au-delà, un appui sur une personne devient un glisser ; en deçà, c'est un toucher (fenêtre de la chaise) */
+const TAP_SLOP_PX = 6;
 
 type Drag =
-  | { kind: 'person'; pid: string; name: string; fromSeat: string | null; x: number; y: number }
+  | {
+      kind: 'person';
+      pid: string;
+      name: string;
+      fromSeat: string | null;
+      x: number;
+      y: number;
+      moved: boolean;
+    }
   | { kind: 'table'; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean };
 
 interface Props {
@@ -48,7 +60,9 @@ function uuid(): string {
   );
 }
 
-export default function PlanEditor({ initial, plans: initialPlans, families }: Props) {
+export default function PlanEditor({ initial, plans: initialPlans, families: initialFamilies }: Props) {
+  const [families, setFamilies] = useState(initialFamilies);
+  const [seatDlg, setSeatDlg] = useState<string | null>(null);
   const [plan, setPlan] = useState(initial);
   const [plans, setPlans] = useState(initialPlans);
   const [tables, setTables] = useState<PlanTable[]>(initial.tables);
@@ -67,7 +81,7 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
   const boardWrap = useRef<HTMLDivElement>(null);
 
   const byId = useMemo(() => {
-    const m = new Map<string, { first: string; last: string; note: string }>();
+    const m = new Map<string, PlanPerson>();
     families.forEach((f) => f.people.forEach((p) => m.set(p.id, p)));
     return m;
   }, [families]);
@@ -125,6 +139,10 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
         return;
       }
       e.preventDefault();
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_SLOP_PX) return;
+        d.moved = true;
+      }
       last.x = e.clientX;
       last.y = e.clientY;
       hover(e.clientX, e.clientY);
@@ -140,6 +158,12 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
       const target = overRef.current;
       overRef.current = null;
       setOver(null);
+      if (!d.moved) {
+        // simple toucher : rien ne bouge ; sur une chaise, on ouvre sa fenêtre
+        setGhost(null);
+        if (d.fromSeat) setSeatDlg(d.fromSeat);
+        return;
+      }
       setAssign((a) => dropPerson(a, d.pid, d.fromSeat, target && target !== 'list' ? target : null));
       setGhost(null);
       touch();
@@ -161,8 +185,8 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
     e.preventDefault();
     e.stopPropagation();
     const name = `${p.first} ${p.last}`.trim();
-    drag.current = { kind: 'person', pid, name, fromSeat, x: e.clientX, y: e.clientY };
-    setGhost({ name, x: e.clientX, y: e.clientY });
+    // le fantôme n'apparaît qu'au premier vrai déplacement (un toucher ouvre la fenêtre de la chaise)
+    drag.current = { kind: 'person', pid, name, fromSeat, x: e.clientX, y: e.clientY, moved: false };
     overRef.current = null;
     setOver(null);
   };
@@ -199,12 +223,13 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
     touch();
   };
 
-  const save = async () => {
+  /** Enregistre le plan ; `nextAssign` : affectations à jour (ajout / suppression à la main, enregistrés tout de suite). */
+  const save = async (nextAssign: Record<string, string> = assign) => {
     setStatus({ text: t.saving, warn: false });
     const r = await api<PlanData>('PUT', `/api/admin/plans/${plan.id}`, {
       expectedUpdatedAt: plan.updatedAt,
       tables,
-      assign,
+      assign: nextAssign,
     });
     if (r.ok) {
       setPlan(r.data);
@@ -259,6 +284,14 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
   const freeFamilies = families
     .map((f) => ({ ...f, people: f.people.filter((p) => !placed.has(p.id)) }))
     .filter((f) => f.people.length);
+  const dlgSeat = (() => {
+    if (!seatDlg) return null;
+    const s = parseSeatKey(seatDlg);
+    const table = s && tables.find((x) => x.id === s.tableId);
+    if (!s || !table || s.index >= table.n) return null;
+    const pid = assign[seatDlg];
+    return { key: seatDlg, table, index: s.index, occupant: pid ? byId.get(pid) : undefined };
+  })();
 
   return (
     <div class="plan">
@@ -341,7 +374,7 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
         <span class={status.warn ? 'plan__status plan__status--dirty' : 'plan__status'} role="status">
           {status.text}
         </span>
-        <button class="a-btn a-btn--primary plan__save" type="button" onClick={save}>
+        <button class="a-btn a-btn--primary plan__save" type="button" onClick={() => void save()}>
           {t.save}
         </button>
       </div>
@@ -377,6 +410,11 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
                     onPointerDown={(e) => grabPerson(e as unknown as PointerEvent, p.id, null)}
                   >
                     <span>{`${p.first} ${p.last}`.trim()}</span>
+                    {p.byHand && (
+                      <span class="plan__hand" title={t.byHandTitle} aria-label={t.byHandTitle}>
+                        ✎
+                      </span>
+                    )}
                     {p.note && <span class="plan__dot" aria-label={t.allergyLegend} />}
                   </div>
                 ))}
@@ -387,6 +425,12 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
           <div class="plan__legend">
             <span class="plan__dot" />
             {t.allergyLegend}
+          </div>
+          <div class="plan__legend">
+            <span class="plan__hand" aria-hidden="true">
+              ✎
+            </span>
+            {t.byHandLegend}
           </div>
 
           {selected && (
@@ -488,7 +532,20 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
                         <div
                           key={id}
                           data-seat={id}
-                          class={`plan__seat${p ? ' is-filled' : ''}${hot ? ' is-hot' : ''}`}
+                          class={`plan__seat${p ? ' is-filled' : ''}${p?.byHand ? ' is-hand' : ''}${hot ? ' is-hot' : ''}`}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={t.seatTitle(x.name, k + 1)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSeatDlg(id);
+                            }
+                          }}
+                          onClick={() => {
+                            // chaise vide : la fenêtre s'ouvre au toucher (chaise occupée : voir le relâcher)
+                            if (!p) setSeatDlg(id);
+                          }}
                           style={{ left: `${sx.toFixed(1)}px`, top: `${sy.toFixed(1)}px` }}
                           onPointerDown={(e) => {
                             if (p && pid) grabPerson(e as unknown as PointerEvent, pid, id);
@@ -500,6 +557,7 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
                         >
                           {p ? seatInitials(p.first, p.last) : ''}
                           {p?.note && <span class="plan__seat-dot" />}
+                          {p?.byHand && <span class="plan__seat-hand">✎</span>}
                           {p && <span class="plan__seat-name">{shortName(p.first, p.last)}</span>}
                         </div>
                       );
@@ -511,6 +569,40 @@ export default function PlanEditor({ initial, plans: initialPlans, families }: P
           </div>
         </div>
       </div>
+
+      {dlgSeat && (
+        <SeatDialog
+          key={seatDlg}
+          title={t.seatTitle(dlgSeat.table.name, dlgSeat.index + 1)}
+          occupant={dlgSeat.occupant}
+          free={freeFamilies}
+          onClose={() => setSeatDlg(null)}
+          onSeat={(pid) => {
+            setAssign((a) => dropPerson(a, pid, null, dlgSeat.key));
+            touch();
+            setSeatDlg(null);
+          }}
+          onUnseat={() => {
+            if (dlgSeat.occupant) setAssign((a) => dropPerson(a, dlgSeat.occupant!.id, dlgSeat.key, null));
+            touch();
+            setSeatDlg(null);
+          }}
+          onAdded={(guestId, fams) => {
+            const next = dropPerson(assign, guestId, null, dlgSeat.key);
+            setFamilies(fams);
+            setAssign(next);
+            setSeatDlg(null);
+            void save(next);
+          }}
+          onDeleted={(guestId, fams) => {
+            const next = dropPerson(assign, guestId, dlgSeat.key, null);
+            setFamilies(fams);
+            setAssign(next);
+            setSeatDlg(null);
+            void save(next);
+          }}
+        />
+      )}
 
       {ghost && (
         <div class="plan__ghost" style={{ left: `${ghost.x}px`, top: `${ghost.y}px` }}>

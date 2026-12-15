@@ -130,3 +130,61 @@ test('6. admin : se connecter, créer une invitation, copier le lien, placer une
   await page.reload();
   await expect(page.locator('[data-seat]').first()).toHaveText(/^C\s*Camille/);
 });
+
+test('7. admin : ajouter à la main une personne sur une chaise, la retrouver dans la liste, la supprimer', async ({
+  page,
+  sql,
+}) => {
+  await login(page);
+  const last = `Main${randomBytes(3).toString('hex')}`;
+  await page.getByRole('link', { name: 'Plan de table' }).click();
+  page.once('dialog', (d) => void d.accept(`E2E ${last}`));
+  await page.getByRole('button', { name: 'Nouvelle version' }).click();
+  await expect(page).toHaveURL(/plan=[0-9a-f-]{36}/);
+  const planUrl = page.url();
+  await page.getByRole('button', { name: '+ Table ronde' }).click();
+
+  // toucher une chaise vide → fenêtre de la chaise → ajout à la main
+  const seat = page.locator('[data-seat]').nth(1);
+  await seat.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  await seat.click();
+  const dlg = page.locator('[data-seat-dialog]');
+  await expect(dlg.getByRole('heading')).toHaveText(/Table 1 · chaise 2/);
+  await dlg.getByRole('button', { name: '+ Ajouter quelqu’un à la main' }).click();
+  await dlg.getByLabel('Prénom').fill('Mamie');
+  await dlg.getByLabel('Nom (facultatif)').fill(last);
+  await dlg.getByLabel('Allergies / remarques (facultatif)').fill('sans sel');
+  await dlg.getByRole('button', { name: 'Ajouter et placer' }).click();
+  await expect(dlg).toBeHidden();
+
+  // assise, marquée ✎, et enregistrée tout de suite
+  await expect(seat).toHaveClass(/is-hand/);
+  await expect(seat).toContainText('Mamie');
+  await expect(page.locator('.plan__status')).toHaveText(/Enregistré à \d{2}:\d{2}/);
+  await expect(page.locator('.plan__legend', { hasText: 'Ajouté à la main' })).toBeVisible();
+  const [row] = await sql<
+    Array<{ status: string; added_by_hand: boolean; n: number }>
+  >`select i.status, i.added_by_hand, (select count(*)::int from guest g where g.invitation_id = i.id) as n from invitation i where i.contact_last_name = ${last}`;
+  expect(row).toEqual({ status: 'submitted', added_by_hand: true, n: 1 });
+
+  // visible dans la liste des invitations avec le badge ✎
+  await page.getByRole('link', { name: 'Invitations' }).click();
+  await page.getByPlaceholder('Rechercher un nom, un email, un téléphone').fill(last);
+  await expect(page.getByText('✎ ajouté à la main')).toBeVisible();
+
+  // toucher la chaise occupée ouvre la fenêtre (la personne ne quitte pas sa chaise), puis suppression
+  await page.goto(planUrl);
+  const again = page.locator('[data-seat]').nth(1);
+  await again.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  await again.click();
+  await expect(dlg).toContainText(`Mamie ${last}`);
+  await expect(again).toHaveClass(/is-filled/);
+  await dlg.getByRole('button', { name: 'Supprimer cette personne' }).click();
+  await dlg.getByRole('button', { name: 'Oui, supprimer' }).click();
+  await expect(dlg).toBeHidden();
+  await expect(again).not.toHaveClass(/is-filled/);
+  await expect(page.locator('.plan__status')).toHaveText(/Enregistré à \d{2}:\d{2}/);
+  expect((await sql`select count(*)::int as n from invitation where contact_last_name = ${last}`)[0]?.n).toBe(
+    0,
+  );
+});

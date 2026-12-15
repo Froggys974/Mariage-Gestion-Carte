@@ -601,6 +601,15 @@ select.a-input {
   background: rgba(247, 243, 234, 0.04);
   color: rgba(247, 243, 234, 0.45);
 }
+/* ✎ ajouté à la main depuis le plan de table (sous le statut) */
+.a-badge--hand {
+  margin-top: 6px;
+  background: transparent;
+  border: 1px dashed var(--border-accent);
+  color: var(--or-300);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
 .a-chip {
   font-size: 10px;
   letter-spacing: 0.1em;

@@ -78,6 +78,8 @@ export const invitation = pgTable(
     phoneE164: text('phone_e164'),
     hostAgreement: hostAgreement('host_agreement').notNull().default('invite'),
     maxSeats: smallint('max_seats').notNull().default(6),
+    /** Confirmée par les mariés depuis le plan de table (personne qui ne peut pas répondre elle-même). */
+    addedByHand: boolean('added_by_hand').notNull().default(false),
     status: invitationStatus('status').notNull().default('not_sent'),
     draft: jsonb('draft').$type<Draft>(),
     draftUpdatedAt: ts('draft_updated_at'),
